@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PawPaths: GPS pet tracking with geofence alerts, rebuilt from a B.Sc. research project in Flutter with flutter_map, HydratedBloc and GoRouter.">
+  <meta name="theme-color" content="#0d1015">
+
+  <!-- Link previews (LINE, Facebook, LinkedIn, X) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PawPaths: GPS Pet Tracking Demo">
+  <meta property="og:description" content="Live map, safe-zone geofence with exit alerts, pet profiles and walk history. A Flutter rebuild of a B.Sc. research app.">
+  <meta property="og:url" content="https://xzasakue12.github.io/pawpaths-demo/">
+  <meta property="og:image" content="https://xzasakue12.github.io/pawpaths-demo/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="PawPaths">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>PawPaths: GPS Pet Tracking Demo</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0d1015;
+      height: 100%;
+    }
+    /* Shown instantly while the Flutter engine downloads, removed on the
+       first Flutter frame (see script below). */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background:
+        radial-gradient(60% 50% at 50% 38%, rgba(245, 184, 61, .14), transparent 70%),
+        #0d1015;
+      color: #f3f5f8;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity .45s ease, transform .45s ease;
+    }
+    #splash.done { opacity: 0; transform: scale(1.02); pointer-events: none; }
+    .splash-logo {
+      position: relative;
+      width: 76px; height: 76px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: #151a21;
+      border: 2px solid rgba(245, 184, 61, .7);
+      box-shadow: 0 16px 40px rgba(245, 184, 61, .18);
+    }
+    .splash-logo::before {
+      content: ""; position: absolute; inset: -2px; border-radius: 50%;
+      border: 2px solid rgba(245, 184, 61, .5);
+      animation: splash-ping 1.8s ease-out infinite;
+    }
+    .splash-title { font-size: 22px; font-weight: 800; letter-spacing: -.4px; margin: 0; }
+    .splash-sub { font-size: 13px; color: #8c96a3; margin: -10px 0 0; }
+    .splash-bar {
+      width: 180px; height: 4px; border-radius: 4px; overflow: hidden;
+      background: #1c222b;
+    }
+    .splash-bar::after {
+      content: ""; display: block; height: 100%; width: 40%; border-radius: 4px;
+      background: linear-gradient(90deg, #f5b83d, #34d399);
+      animation: splash-load 1.3s ease-in-out infinite;
+    }
+    @keyframes splash-load {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+    @keyframes splash-ping {
+      0% { transform: scale(1); opacity: .9; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash { transition: none; }
+      .splash-logo::before, .splash-bar::after { animation: none; }
+      .splash-bar::after { width: 100%; opacity: .6; }
+    }
+  </style>
+</head>
+<body>
+  <div id="splash" role="status" aria-live="polite">
+    <div class="splash-logo" aria-hidden="true">
+      <!-- Material "pets" icon, Apache-2.0 -->
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="#f5b83d">
+        <circle cx="4.5" cy="9.5" r="2.5"/>
+        <circle cx="9" cy="5.5" r="2.5"/>
+        <circle cx="15" cy="5.5" r="2.5"/>
+        <circle cx="19.5" cy="9.5" r="2.5"/>
+        <path d="M17.34 14.86c-.87-1.02-1.6-1.89-2.48-2.91-.46-.54-1.05-1.08-1.75-1.32-.11-.04-.22-.07-.33-.09-.25-.04-.52-.04-.78-.04s-.53 0-.79.05c-.11.02-.22.05-.33.09-.7.24-1.28.78-1.75 1.32-.87 1.02-1.6 1.89-2.48 2.91-1.31 1.31-2.92 2.76-2.62 4.79.29 1.02 1.02 2.03 2.33 2.32.73.15 3.06-.44 5.54-.44h.18c2.48 0 4.81.58 5.54.44 1.31-.29 2.04-1.31 2.33-2.32.31-2.04-1.3-3.49-2.61-4.8z"/>
+      </svg>
+    </div>
+    <p class="splash-title">PawPaths</p>
+    <p class="splash-sub">Loading Flutter demo…</p>
+    <div class="splash-bar"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+      splash.classList.add('done');
+      setTimeout(function () { splash.remove(); }, 500);
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
