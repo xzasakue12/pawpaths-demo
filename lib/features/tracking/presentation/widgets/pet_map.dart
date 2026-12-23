@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -73,6 +75,10 @@ class PetMap extends StatelessWidget {
           builder: (context, state) {
             final g = state.geofence;
             final zoneColor = zoneColorOf(state);
+            final margin = state.fix == null
+                ? 0.0
+                : math.min(state.fix!.accuracyM, g.radiusM * 0.1);
+            final innerRadius = math.max(10.0, g.radiusM - margin);
             return CircleLayer(
               circles: [
                 if (g.enabled)
@@ -83,6 +89,15 @@ class PetMap extends StatelessWidget {
                     color: zoneColor.withValues(alpha: 0.10),
                     borderColor: zoneColor.withValues(alpha: 0.85),
                     borderStrokeWidth: 2,
+                  ),
+                if (g.enabled && state.isTracking && margin > 1)
+                  CircleMarker(
+                    point: g.center,
+                    radius: innerRadius,
+                    useRadiusInMeter: true,
+                    color: Colors.transparent,
+                    borderColor: AppTheme.amber.withValues(alpha: 0.42),
+                    borderStrokeWidth: 1.2,
                   ),
                 if (state.fix != null)
                   CircleMarker(

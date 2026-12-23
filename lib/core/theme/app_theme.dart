@@ -7,15 +7,15 @@ class AppTheme {
 
   static const String fontFamily = 'Manrope';
 
-  static const Color canvas = Color(0xFF0D1015);
-  static const Color surface = Color(0xFF151A21);
-  static const Color surfaceElevated = Color(0xFF1C222B);
-  static const Color border = Color(0x1FFFFFFF);
+  static const Color canvas = Color(0xFF080B0F);
+  static const Color surface = Color(0xFF10151C);
+  static const Color surfaceElevated = Color(0xFF171E28);
+  static const Color border = Color(0x1AFFFFFF);
 
   static const Color amber = Color(0xFFF5B83D);
   static const Color safe = Color(0xFF34D399);
   static const Color danger = Color(0xFFF87171);
-  static const Color info = Color(0xFF60A5FA);
+  static const Color info = Color(0xFF38BDF8);
 
   static const Color textPrimary = Color(0xFFF3F5F8);
   static const Color textSecondary = Color(0xFFC2CAD4);

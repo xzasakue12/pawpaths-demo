@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../features/pets/bloc/pets_cubit.dart';
 import '../../features/tracking/bloc/tracking_bloc.dart';
 import '../../features/tracking/domain/geo.dart';
 import '../../features/tracking/domain/models.dart';
@@ -10,14 +12,15 @@ import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
 
-/// Full-screen app on phones. On desktop web the app sits in a device frame
-/// between a research summary and a live geofence monitor.
+/// Full-screen app on phones. On desktop web the app sits in a machined device
+/// frame on a telemetry radar studio stage between an interactive research
+/// field-lab panel and a live geofence monitor.
 ///
 /// * < 760 px: app only (real phone / narrow window)
 /// * 760-1020: framed phone
 /// * 1020-1280: framed phone + one side column
 /// * >= 1280: research | framed phone | monitor
-class ShowcaseShell extends StatelessWidget {
+class ShowcaseShell extends StatefulWidget {
   const ShowcaseShell({required this.child, super.key});
 
   final Widget child;
@@ -29,27 +32,56 @@ class ShowcaseShell extends StatelessWidget {
   }
 
   @override
+  State<ShowcaseShell> createState() => _ShowcaseShellState();
+}
+
+class _ShowcaseShellState extends State<ShowcaseShell> {
+  Alignment _spot = const Alignment(0, -0.25);
+
+  void _onHover(PointerHoverEvent event, BoxConstraints constraints) {
+    if (constraints.maxWidth <= 0 || constraints.maxHeight <= 0) return;
+    final x = ((event.localPosition.dx / constraints.maxWidth) * 2 - 1)
+        .clamp(-1.0, 1.0)
+        .toDouble();
+    final y = ((event.localPosition.dy / constraints.maxHeight) * 2 - 1)
+        .clamp(-1.0, 1.0)
+        .toDouble();
+    setState(() => _spot = Alignment(x * 0.65, y * 0.65));
+  }
+
+  void _onExit(PointerExitEvent _) {
+    setState(() => _spot = const Alignment(0, -0.25));
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        if (width < 760) return child;
+        if (width < 760) return widget.child;
 
         final threeColumns = width >= 1280;
         final oneSideColumn = !threeColumns && width >= 1020;
-        final accent = context.select((TrackingBloc b) => accentFor(b.state));
+        final accent = context.select(
+          (TrackingBloc b) => ShowcaseShell.accentFor(b.state),
+        );
+        final reduced = Motion.reduced(context);
         final phoneHeight = (constraints.maxHeight - 48)
             .clamp(680.0, 860.0)
             .toDouble();
 
-        final phone = _DeviceFrame(height: phoneHeight, child: child);
+        final phone = _DeviceFrame(
+          height: phoneHeight,
+          accent: accent,
+          child: widget.child,
+        );
 
         final Widget content;
         if (threeColumns) {
           content = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(width: 340, child: _ResearchPanel()),
+              SizedBox(width: 348, child: _ResearchPanel(accent: accent)),
               const SizedBox(width: 40),
               phone,
               const SizedBox(width: 40),
@@ -67,7 +99,7 @@ class ShowcaseShell extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const _ResearchPanel(compact: true),
+                    _ResearchPanel(compact: true, accent: accent),
                     const SizedBox(height: 16),
                     _MonitorPanel(accent: accent),
                   ],
@@ -79,13 +111,13 @@ class ShowcaseShell extends StatelessWidget {
           content = phone;
         }
 
-        return AnimatedContainer(
-          duration: Motion.of(context, const Duration(milliseconds: 700)),
+        final stage = AnimatedContainer(
+          duration: Motion.of(context, const Duration(milliseconds: 650)),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             gradient: RadialGradient(
-              center: const Alignment(0, -0.25),
-              radius: 1.05,
+              center: reduced ? const Alignment(0, -0.25) : _spot,
+              radius: 1.0,
               colors: [
                 Color.alphaBlend(
                   accent.withValues(alpha: 0.14),
@@ -97,9 +129,11 @@ class ShowcaseShell extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              const Positioned.fill(
+              Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(painter: _DotGridPainter()),
+                  child: CustomPaint(
+                    painter: _TelemetryBackdropPainter(accent: accent),
+                  ),
                 ),
               ),
               Center(
@@ -114,26 +148,41 @@ class ShowcaseShell extends StatelessWidget {
             ],
           ),
         );
+
+        if (reduced) return stage;
+        return MouseRegion(
+          onHover: (e) => _onHover(e, constraints),
+          onExit: _onExit,
+          child: stage,
+        );
       },
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Research panel (left)
+// Research field-lab panel (left)
 // ---------------------------------------------------------------------------
 
 class _ResearchPanel extends StatelessWidget {
-  const _ResearchPanel({this.compact = false});
+  const _ResearchPanel({required this.accent, this.compact = false});
 
+  final Color accent;
   final bool compact;
+
+  static const _radiusPresets = [100.0, 200.0, 500.0];
 
   @override
   Widget build(BuildContext context) {
+    final tracking = context.watch<TrackingBloc>().state;
+    final activePet = context.select((PetsCubit c) => c.state.activePet);
+    final bloc = context.read<TrackingBloc>();
+
     return FadeSlideIn(
       offset: const Offset(-16, 0),
       child: _PanelCard(
-        padding: compact ? 20 : 26,
+        accent: accent,
+        padding: compact ? 20 : 24,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -141,21 +190,21 @@ class _ResearchPanel extends StatelessWidget {
             const Row(
               children: [
                 Icon(Icons.pets_rounded, color: AppTheme.amber, size: 18),
-                SizedBox(width: 10),
+                SizedBox(width: 9),
                 Flexible(
                   child: Text(
                     'B.SC. RESEARCH · REBUILT IN FLUTTER',
                     style: TextStyle(
                       color: AppTheme.amber,
-                      fontSize: 11,
+                      fontSize: 10.8,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
+                      letterSpacing: 1.05,
                     ),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: compact ? 10 : 14),
+            SizedBox(height: compact ? 10 : 12),
             ShaderMask(
               shaderCallback: (rect) => const LinearGradient(
                 colors: [AppTheme.textPrimary, Color(0xFFFCD34D)],
@@ -164,26 +213,25 @@ class _ResearchPanel extends StatelessWidget {
                 'PawPaths',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: compact ? 26 : 32,
+                  fontSize: compact ? 25 : 31,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.8,
                   height: 1.1,
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             const Text(
-              'GPS pet tracking with geofence alerts. The original research '
-              'app ran on Android with Google Maps and Firebase and was '
-              'tested with 5 cat owners. This demo rebuilds its core in '
-              'Flutter, with simulated GPS so it runs in any browser.',
+              'GPS pet tracking with Haversine + hysteresis geofence alerts. '
+              'Field-tested on Android with 5 cat owners; rebuilt in Flutter '
+              'with simulated GPS so anyone can test it live.',
               style: TextStyle(
                 color: AppTheme.textSecondary,
-                fontSize: 13.5,
-                height: 1.55,
+                fontSize: 13,
+                height: 1.5,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             const Row(
               children: [
                 Expanded(
@@ -198,14 +246,14 @@ class _ResearchPanel extends StatelessWidget {
                 ),
                 SizedBox(width: 8),
                 Expanded(
-                  child: _Fact(value: '5', label: 'cat owners\nin the study'),
+                  child: _Fact(value: '60', label: 'automated\nBloc tests'),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             const Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 _TechBadge('Flutter 3'),
                 _TechBadge('flutter_map + OSM'),
@@ -216,30 +264,246 @@ class _ResearchPanel extends StatelessWidget {
               ],
             ),
             if (!compact) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               const Divider(color: AppTheme.border),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               const Text(
-                'Try this:',
+                'FIELD-TEST SCENARIOS (1-CLICK)',
                 style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
                 ),
               ),
               const SizedBox(height: 10),
-              const _TipRow(
-                'Press Start, then Simulate escape: one exit alert fires, even with GPS jitter at the edge',
+              _ScenarioButton(
+                key: const Key('scenario-start-walk'),
+                index: '01',
+                title: tracking.isTracking
+                    ? 'Stop Live GPS Walk'
+                    : 'Start Live GPS Walk',
+                subtitle: tracking.isTracking
+                    ? 'Saves walk session & logs event'
+                    : 'Streams simulated fixes for ${activePet?.name ?? 'pet'}',
+                color: tracking.isTracking ? AppTheme.danger : AppTheme.safe,
+                active: tracking.isTracking,
+                onTap: activePet == null && !tracking.isTracking
+                    ? null
+                    : () {
+                        if (tracking.isTracking) {
+                          bloc.add(const TrackingStopped());
+                        } else {
+                          bloc.add(TrackingStarted(activePet!.name));
+                        }
+                      },
               ),
-              const _TipRow(
-                'Open Zone and drag the radius: the circle resizes live',
+              const SizedBox(height: 8),
+              _ScenarioButton(
+                key: const Key('scenario-escape'),
+                index: '02',
+                title: 'Trigger Geofence Escape',
+                subtitle: 'Starts walk & breaches safe zone once',
+                color: AppTheme.danger,
+                active:
+                    tracking.alertActive || tracking.zone == ZoneStatus.outside,
+                onTap: activePet == null && !tracking.isTracking
+                    ? null
+                    : () {
+                        if (!tracking.geofence.enabled) {
+                          bloc.add(const GeofenceUpdated(enabled: true));
+                        }
+                        if (!tracking.isTracking) {
+                          bloc.add(TrackingStarted(activePet!.name));
+                        }
+                        bloc.add(const EscapeSimulated());
+                      },
               ),
-              const _TipRow('Settings: switch playback ×1 / ×4 / ×10'),
-              const _TipRow(
-                'Refresh the page: zone, pets and history come back',
+              const SizedBox(height: 12),
+              const Text(
+                '03 · SAFE ZONE RADIUS',
+                style: TextStyle(
+                  color: AppTheme.textMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.9,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final r in _radiusPresets) ...[
+                    Expanded(
+                      child: _RadiusChip(
+                        key: Key('scenario-radius-${r.round()}'),
+                        label: '${r.round()} m',
+                        selected:
+                            tracking.geofence.radiusM.round() == r.round(),
+                        onTap: () => bloc.add(
+                          GeofenceUpdated(enabled: true, radiusM: r),
+                        ),
+                      ),
+                    ),
+                    if (r != _radiusPresets.last) const SizedBox(width: 8),
+                  ],
+                ],
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScenarioButton extends StatefulWidget {
+  const _ScenarioButton({
+    required this.index,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.active,
+    required this.onTap,
+    super.key,
+  });
+
+  final String index;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final bool active;
+  final VoidCallback? onTap;
+
+  @override
+  State<_ScenarioButton> createState() => _ScenarioButtonState();
+}
+
+class _ScenarioButtonState extends State<_ScenarioButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    final highlighted = enabled && (widget.active || _hover);
+    final duration = Motion.of(context, const Duration(milliseconds: 170));
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: AnimatedContainer(
+          duration: duration,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: BoxDecoration(
+            color: highlighted
+                ? Color.alphaBlend(
+                    widget.color.withValues(alpha: 0.11),
+                    AppTheme.surfaceElevated,
+                  )
+                : AppTheme.surfaceElevated.withValues(alpha: 0.58),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: highlighted
+                  ? widget.color.withValues(alpha: 0.45)
+                  : AppTheme.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(
+                widget.index,
+                style: TextStyle(
+                  color: widget.color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      widget.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: 15,
+                color: highlighted ? widget.color : AppTheme.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RadiusChip extends StatelessWidget {
+  const _RadiusChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: AnimatedContainer(
+        duration: Motion.of(context, const Duration(milliseconds: 180)),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.amber.withValues(alpha: 0.18)
+              : AppTheme.surfaceElevated,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected
+                ? AppTheme.amber.withValues(alpha: 0.65)
+                : AppTheme.border,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: selected ? AppTheme.amber : AppTheme.textSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
         ),
       ),
     );
@@ -255,7 +519,7 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
@@ -301,12 +565,20 @@ class _MonitorPanel extends StatelessWidget {
 
   final Color accent;
 
+  void _cyclePlayback(BuildContext context, double current) {
+    final options = TrackingState.playbackOptions;
+    final idx = options.indexWhere((v) => v.round() == current.round());
+    final next = options[(idx + 1) % options.length];
+    context.read<TrackingBloc>().add(PlaybackChanged(next));
+  }
+
   @override
   Widget build(BuildContext context) {
     return FadeSlideIn(
       index: 2,
       offset: const Offset(16, 0),
       child: _PanelCard(
+        accent: accent,
         padding: 20,
         child: BlocBuilder<TrackingBloc, TrackingState>(
           builder: (context, s) {
@@ -344,11 +616,35 @@ class _MonitorPanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '×${s.playback.round()} playback',
-                      style: const TextStyle(
-                        color: AppTheme.textMuted,
-                        fontSize: 11,
+                    Semantics(
+                      button: true,
+                      label: 'Cycle simulation speed',
+                      child: InkWell(
+                        key: const Key('monitor-playback-toggle'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => _cyclePlayback(context, s.playback),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceElevated,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Text(
+                            '×${s.playback.round()} speed',
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -417,7 +713,7 @@ class _MonitorPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
-                  height: 70,
+                  height: 76,
                   width: double.infinity,
                   child: CustomPaint(
                     painter: _SparklinePainter(
@@ -477,15 +773,13 @@ class _MonitorPanel extends StatelessWidget {
                 const SizedBox(height: 14),
                 const Divider(color: AppTheme.border, height: 1),
                 const SizedBox(height: 10),
-                // Fixed height for 4 rows so the panel does not jump as
-                // events arrive.
                 SizedBox(
                   height: 4 * 39,
                   child: s.events.isEmpty
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 10),
                           child: Text(
-                            'Press Start in the phone to stream fixes here.',
+                            'Press Start or pick a scenario to stream GPS fixes here.',
                             style: TextStyle(
                               color: AppTheme.textMuted,
                               fontSize: 12,
@@ -571,7 +865,7 @@ class _ZoneGauge extends StatelessWidget {
                 width: math.max(0, x(radius) - x(reEnter)),
                 top: 8,
                 height: 6,
-                child: const ColoredBox(color: Color(0x66F5B83D)),
+                child: const ColoredBox(color: Color(0x70F5B83D)),
               ),
               Positioned(
                 left: x(radius) - 1,
@@ -595,6 +889,12 @@ class _ZoneGauge extends StatelessWidget {
                       color: color,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.55),
+                          blurRadius: 8,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -619,24 +919,43 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final maxV = math.max(radius * 1.3, values.fold<double>(0, math.max));
-    double y(double v) => size.height - (v / maxV) * size.height;
+    final maxV = math.max(radius * 1.35, values.fold<double>(0, math.max));
+    double y(double v) => size.height - (v / maxV) * (size.height - 6) - 3;
 
-    final bg = Paint()..color = AppTheme.surfaceElevated.withValues(alpha: 0.6);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
-      bg,
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(11),
     );
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = AppTheme.surfaceElevated.withValues(alpha: 0.65),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = AppTheme.border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+
+    // Subtle horizontal guide lines
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.04)
+      ..strokeWidth = 1;
+    for (final frac in const [0.33, 0.66]) {
+      final gy = size.height * frac;
+      canvas.drawLine(Offset(0, gy), Offset(size.width, gy), gridPaint);
+    }
 
     // Zone edge, dashed.
     final edge = Paint()
-      ..color = AppTheme.textSecondary.withValues(alpha: 0.6)
+      ..color = AppTheme.textSecondary.withValues(alpha: 0.65)
       ..strokeWidth = 1;
     final ey = y(radius);
-    for (var x = 0.0; x < size.width; x += 8) {
+    for (var x = 4.0; x < size.width - 4; x += 8) {
       canvas.drawLine(
         Offset(x, ey),
-        Offset(math.min(x + 4, size.width), ey),
+        Offset(math.min(x + 4, size.width - 4), ey),
         edge,
       );
     }
@@ -651,13 +970,16 @@ class _SparklinePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
+
+    canvas.save();
+    canvas.clipRRect(rrect);
     canvas.drawPath(
       fill,
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0)],
+          colors: [color.withValues(alpha: 0.32), color.withValues(alpha: 0)],
         ).createShader(Offset.zero & size),
     );
     canvas.drawPath(
@@ -668,6 +990,16 @@ class _SparklinePainter extends CustomPainter {
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round,
     );
+
+    // Glowing live terminal dot on the latest fix
+    final lastOffset = Offset(size.width - 4, y(values.last));
+    canvas.drawCircle(
+      lastOffset,
+      6,
+      Paint()..color = color.withValues(alpha: 0.3),
+    );
+    canvas.drawCircle(lastOffset, 3, Paint()..color = color);
+    canvas.restore();
   }
 
   @override
@@ -732,15 +1064,18 @@ class _MonitorEvent extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Device frame and small pieces (shared with the PayFlow demo)
+// Device frame & tactical radar backdrop
 // ---------------------------------------------------------------------------
 
-/// Device mock-up: bezel, side buttons, status bar, camera pill and a soft
-/// glass glare. The app sees a 390 px wide screen with a top inset.
 class _DeviceFrame extends StatelessWidget {
-  const _DeviceFrame({required this.height, required this.child});
+  const _DeviceFrame({
+    required this.height,
+    required this.accent,
+    required this.child,
+  });
 
   final double height;
+  final Color accent;
   final Widget child;
 
   static const double _bezel = 10;
@@ -757,7 +1092,6 @@ class _DeviceFrame extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Side buttons (drawn behind the body so they peek out).
           const Positioned(left: 1, top: 150, child: _SideButton(height: 34)),
           const Positioned(left: 1, top: 200, child: _SideButton(height: 58)),
           const Positioned(left: 1, top: 270, child: _SideButton(height: 58)),
@@ -765,7 +1099,8 @@ class _DeviceFrame extends StatelessWidget {
           Positioned(
             left: 4,
             top: 0,
-            child: Container(
+            child: AnimatedContainer(
+              duration: Motion.of(context, const Duration(milliseconds: 500)),
               width: _width,
               height: height,
               padding: const EdgeInsets.all(_bezel),
@@ -775,16 +1110,25 @@ class _DeviceFrame extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF3A404C),
-                    Color(0xFF1B1F26),
-                    Color(0xFF2B303A),
+                    Color(0xFF454C59),
+                    Color(0xFF1A1E26),
+                    Color(0xFF2E3440),
                   ],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    blurRadius: 60,
-                    offset: const Offset(0, 28),
+                    color: Colors.black.withValues(alpha: 0.72),
+                    blurRadius: 64,
+                    offset: const Offset(0, 30),
+                  ),
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.15),
+                    blurRadius: 48,
+                    spreadRadius: -8,
                   ),
                 ],
               ),
@@ -856,7 +1200,7 @@ class _SideButton extends StatelessWidget {
       width: 5,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFF2B303A),
+        color: const Color(0xFF313744),
         borderRadius: BorderRadius.circular(3),
       ),
     );
@@ -880,7 +1224,6 @@ class _StatusBar extends StatelessWidget {
         children: [
           const Text('9:41', style: style),
           const Spacer(),
-          // Camera "island".
           Container(
             width: 104,
             height: 28,
@@ -979,7 +1322,7 @@ class _Glare extends StatelessWidget {
           begin: Alignment.topLeft,
           end: const Alignment(0.2, 0.1),
           colors: [
-            Colors.white.withValues(alpha: 0.045),
+            Colors.white.withValues(alpha: 0.05),
             Colors.white.withValues(alpha: 0.0),
           ],
         ),
@@ -988,43 +1331,132 @@ class _Glare extends StatelessWidget {
   }
 }
 
-class _DotGridPainter extends CustomPainter {
-  const _DotGridPainter();
+/// Tactical coordinate grid with subtle concentric radar rings behind the device.
+class _TelemetryBackdropPainter extends CustomPainter {
+  const _TelemetryBackdropPainter({required this.accent});
+
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.035);
-    const gap = 28.0;
-    for (var y = gap / 2; y < size.height; y += gap) {
-      for (var x = gap / 2; x < size.width; x += gap) {
-        canvas.drawCircle(Offset(x, y), 1, paint);
-      }
+    final grid = Paint()
+      ..color = Colors.white.withValues(alpha: 0.022)
+      ..strokeWidth = 1;
+    const gap = 48.0;
+    for (var x = gap; x < size.width; x += gap) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = gap; y < size.height; y += gap) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final ringPaint = Paint()
+      ..color = accent.withValues(alpha: 0.055)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final r in const [280.0, 420.0, 560.0]) {
+      canvas.drawCircle(center, r, ringPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DotGridPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _TelemetryBackdropPainter oldDelegate) =>
+      oldDelegate.accent != accent;
 }
 
-class _PanelCard extends StatelessWidget {
-  const _PanelCard({required this.child, this.padding = 24});
+class _PanelCard extends StatefulWidget {
+  const _PanelCard({
+    required this.child,
+    this.accent = AppTheme.amber,
+    this.padding = 24,
+  });
 
   final Widget child;
+  final Color accent;
   final double padding;
 
   @override
+  State<_PanelCard> createState() => _PanelCardState();
+}
+
+class _PanelCardState extends State<_PanelCard> {
+  Alignment _pointer = Alignment.topLeft;
+  bool _hover = false;
+
+  void _onHover(PointerHoverEvent event) {
+    final size = context.size;
+    if (size == null || size.isEmpty) return;
+    final dx = ((event.localPosition.dx / size.width) * 2 - 1)
+        .clamp(-1.0, 1.0)
+        .toDouble();
+    final dy = ((event.localPosition.dy / size.height) * 2 - 1)
+        .clamp(-1.0, 1.0)
+        .toDouble();
+    setState(() {
+      _hover = true;
+      _pointer = Alignment(dx, dy);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
+    final reduced = Motion.reduced(context);
+    final duration = Motion.of(context, const Duration(milliseconds: 220));
+    final card = Material(
       color: Colors.transparent,
-      child: Container(
-        padding: EdgeInsets.all(padding),
+      child: AnimatedContainer(
+        duration: duration,
         decoration: BoxDecoration(
-          color: AppTheme.surface.withValues(alpha: 0.88),
+          color: AppTheme.surface.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppTheme.border),
+          border: Border.all(
+            color: _hover
+                ? widget.accent.withValues(alpha: 0.34)
+                : AppTheme.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.44),
+              blurRadius: 32,
+              offset: const Offset(0, 16),
+            ),
+          ],
         ),
-        child: child,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            if (!reduced)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _hover ? 1 : 0,
+                    duration: duration,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: _pointer,
+                          radius: 0.95,
+                          colors: [
+                            widget.accent.withValues(alpha: 0.09),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Padding(padding: EdgeInsets.all(widget.padding), child: widget.child),
+          ],
+        ),
       ),
+    );
+    if (reduced) return card;
+    return MouseRegion(
+      onHover: _onHover,
+      onExit: (_) => setState(() => _hover = false),
+      child: card,
     );
   }
 }
@@ -1044,7 +1476,7 @@ class _LiveDot extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.7), blurRadius: 8),
+          BoxShadow(color: color.withValues(alpha: 0.75), blurRadius: 8),
         ],
       ),
     );
@@ -1059,52 +1491,19 @@ class _TechBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(color: AppTheme.border),
       ),
       child: Text(
         label,
         style: const TextStyle(
           color: AppTheme.textPrimary,
-          fontSize: 11.5,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-}
-
-class _TipRow extends StatelessWidget {
-  const _TipRow(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 5),
-            child: Icon(Icons.circle, size: 7, color: AppTheme.amber),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: AppTheme.textMuted,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

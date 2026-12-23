@@ -133,7 +133,7 @@ class _TrackingPageState extends State<TrackingPage> {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xE60D1015), Color(0x000D1015)],
+                            colors: [Color(0xE6080B0F), Color(0x00080B0F)],
                           ),
                         ),
                       ),
@@ -157,6 +157,7 @@ class _TrackingPageState extends State<TrackingPage> {
                       },
                     ),
                   ),
+                  const Positioned(left: 10, bottom: 28, child: _TelemetryHud()),
                   const Positioned(left: 8, bottom: 6, child: _Attribution()),
                 ],
               ),
@@ -381,6 +382,48 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
+class _TelemetryHud extends StatelessWidget {
+  const _TelemetryHud();
+
+  @override
+  Widget build(BuildContext context) {
+    final fix = context.select((TrackingBloc b) => b.state.fix);
+    final tracking = context.select((TrackingBloc b) => b.state.isTracking);
+    if (fix == null || !tracking) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: AppTheme.surface.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppTheme.info,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'GPS ±${fix.accuracyM.toStringAsFixed(1)} m · Hysteresis active',
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Attribution extends StatelessWidget {
   const _Attribution();
 
@@ -548,7 +591,7 @@ class _StartStopButton extends StatelessWidget {
   }
 }
 
-class _ToolButton extends StatelessWidget {
+class _ToolButton extends StatefulWidget {
   const _ToolButton({
     required this.icon,
     required this.label,
@@ -562,34 +605,67 @@ class _ToolButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
+  State<_ToolButton> createState() => _ToolButtonState();
+}
+
+class _ToolButtonState extends State<_ToolButton> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    return Material(
-      color: AppTheme.surfaceElevated,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
+    final enabled = widget.onPressed != null;
+    final duration = Motion.of(context, const Duration(milliseconds: 170));
+    final highlighted = enabled && _hover;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
-        onTap: onPressed,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: enabled ? 1 : 0.4,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-            child: Column(
-              children: [
-                Icon(icon, color: color, size: 22),
-                const SizedBox(height: 5),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: duration,
+            decoration: BoxDecoration(
+              color: highlighted
+                  ? Color.alphaBlend(
+                      widget.color.withValues(alpha: 0.1),
+                      AppTheme.surfaceElevated,
+                    )
+                  : AppTheme.surfaceElevated,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: highlighted
+                    ? widget.color.withValues(alpha: 0.45)
+                    : AppTheme.border,
+              ),
+            ),
+            child: AnimatedOpacity(
+              duration: duration,
+              opacity: enabled ? 1 : 0.4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 11,
+                  horizontal: 6,
                 ),
-              ],
+                child: Column(
+                  children: [
+                    Icon(widget.icon, color: widget.color, size: 22),
+                    const SizedBox(height: 5),
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

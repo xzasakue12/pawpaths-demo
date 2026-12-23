@@ -107,4 +107,28 @@ void main() {
     expect(find.text('LIVE GEOFENCE MONITOR'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('desktop quick scenarios trigger escape, radius, and speed', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1440, 900));
+
+    // Cycle playback speed from the monitor badge (x4 -> x10)
+    expect(find.text('×4 speed'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('monitor-playback-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('×10 speed'), findsOneWidget);
+
+    // Quick zone radius preset (200 m -> 500 m)
+    await tester.tap(find.byKey(const Key('scenario-radius-500')));
+    await tester.pumpAndSettle();
+    expect(find.text('Zone 500 m'), findsOneWidget);
+
+    // 1-click Trigger Geofence Escape starts tracking and asks source to escape
+    await tester.tap(find.byKey(const Key('scenario-escape')));
+    await tester.pump();
+    expect(source.watchCalls, 1);
+    expect(source.escape, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
 }
