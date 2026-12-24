@@ -25,7 +25,7 @@ PawPaths started as my B.Sc. research project: an Android app that tracks a pet'
 | Map | Google Maps | `flutter_map` + OpenStreetMap tiles |
 | Location | Real device GPS | Simulated GPS with the error measured in the study |
 | Accounts & data | Firebase Auth + Cloud Firestore | Saved on the device with `HydratedBloc` |
-| Evaluation | Field tests and a user study with 5 cat owners | 60 automated tests |
+| Evaluation | Field tests and a user study with 5 cat owners | 61 automated tests |
 
 Numbers carried over from the research:
 
@@ -34,9 +34,10 @@ Numbers carried over from the research:
 
 ## What you can try
 
-- **Track (live map):** start a session and watch the pet's trail, accuracy circle, speed, distance from home and elapsed time update every fix.
+- **Track (live map):** start a session and watch the pet's trail, accuracy circle, inner dashed **hysteresis band**, live GPS status pill, speed, distance from home and elapsed time update every fix.
+- **1-click Field-Test Scenarios (desktop):** trigger a live walk, simulate an instant geofence escape, or swap safe-zone radius presets (`100 / 200 / 500 m`) right from the desktop telemetry studio panel — with an ambient radar halo synced to safe/alert status.
 - **Safe-zone alerts:** set the radius with a slider or presets (100 / 200 / 500 m), centre the zone on home or on the pet, turn alerts on or off. Press **Simulate escape** and one exit alert fires, then a "returned" event when the pet walks back.
-- **Tracking settings:** maximum session length, maximum trail points and update interval (the three settings from the original app), plus playback speed ×1 / ×4 / ×10.
+- **Tracking settings & live monitor:** maximum session length, maximum trail points and update interval (the three settings from the original app), plus clickable `×1 / ×4 / ×10` playback speed directly in the Live Geofence Monitor header alongside a glowing-tip distance sparkline.
 - **Pets:** add, edit and remove pets (name, species, breed, age) with validation, and pick which pet to track.
 - **Activity:** totals, distance per walk, a timeline of starts, exits and returns, and a card for every finished walk.
 - **Persistence:** reload the page and the zone, settings, pets and history come back.
@@ -76,7 +77,7 @@ lib/
     └── activity/    # summary, distance chart, timeline, walk cards
 ```
 
-## Tests (60 passing)
+## Tests (61 passing)
 
 | Suite | What it covers |
 | --- | --- |
@@ -84,7 +85,7 @@ lib/
 | `simulated_location_source_test.dart` | Accuracy stays in 14.5–21.6 m, pet stays near home, fixes scatter like real GPS, escape runs out and comes back |
 | `tracking_bloc_test.dart` | Start / stop, one alert per exit, return event, auto-stop, trail limit, settings and zone changes, JSON round-trip |
 | `pets_cubit_test.dart` | Add, edit, remove, validation, active pet, JSON round-trip |
-| `app_test.dart` | Tabs, start / stop, add pet and validation, empty activity, desktop and tablet layouts |
+| `app_test.dart` | Tabs, start / stop, add pet and validation, empty activity, desktop 1-click scenarios / radius presets / speed toggle, and tablet layouts |
 
 ## Credits
 
